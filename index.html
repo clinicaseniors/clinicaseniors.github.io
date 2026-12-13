@@ -3550,7 +3550,7 @@ mergeDB = function(inc){ if(inc && inc.auto && inc.auto.clave && !(DB.auto && DB
 })();
 
 </script>
-<script>window.APP_VER="016069a8e30c";</script>
+<script>window.APP_VER="3aba50acab51";</script>
 <script type="text/plain" id="gasClinica">
 /* Servidor de la Clínica Seniors (Google Apps Script).
    Se pega UNA SOLA VEZ. Después se actualiza solo: cada vez que la app mejora, este servidor
@@ -4242,6 +4242,33 @@ function conectarConCodigo(txt, callado){
   return true;
 }
 
+/* 📲 Conectar: por si acaso un teléfono no muestra lo mismo que la computadora.
+   Arriba, al lado de la campana. Sale un cuadrito: el teléfono lo escanea y queda conectado
+   a la base de datos de la clínica (después entra con su correo y contraseña; la sesión no pasa). */
+function abrirConectar(){
+  let ov=$id('conectarOv');
+  if(!ov){ ov=document.createElement('div'); ov.id='conectarOv';
+    ov.style.cssText='position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+    ov.innerHTML=`<div style="background:#fff;color:#1d2b2f;border-radius:18px;padding:20px;max-width:380px;width:100%;text-align:center;font-family:'Helvetica Neue',Arial,sans-serif">
+      <div style="font-size:20px;font-weight:800;margin-bottom:6px">📲 Conectar el teléfono</div>
+      <div style="font-size:15px;line-height:1.45">Escaneá este cuadrito con el teléfono.</div>
+      <div id="conectarQR" style="width:220px;height:220px;margin:14px auto"></div>
+      <div style="font-size:13.5px;line-height:1.45;color:#444">iPhone: dejá el dedo sobre <b>Chrome</b> → <b>Scan QR Code</b>.<br>Android: abrí la <b>cámara</b> y apuntá.<br>Después entrá con tu correo y contraseña.</div>
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button class="btn btn-secondary" style="flex:1" onclick="copiarTexto(enlaceConexion(),'Enlace copiado ✓')">📋 Copiar enlace</button>
+        <button class="btn btn-primary" style="flex:1" onclick="$id('conectarOv').remove()">Listo</button></div></div>`;
+    document.body.appendChild(ov); }
+  const dibujar=()=>{ const b=$id('conectarQR'); if(!b) return; b.innerHTML=''; new QRCode(b,{text:enlaceConexion(),width:220,height:220,correctLevel:QRCode.CorrectLevel.L}); };
+  if(window.QRCode) return dibujar();
+  const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+  sc.onload=dibujar; sc.onerror=()=>{ const b=$id('conectarQR'); if(b){ b.style.height='auto'; b.textContent='Sin internet no sale el cuadrito: usá 📋 Copiar enlace.'; } };
+  document.head.appendChild(sc);
+}
+(function(){ const av=$id('btnAvisos'); if(!av||$id('btnConectar')) return;
+  const b=document.createElement('button'); b.id='btnConectar'; b.className='salir'; b.title='Conectar el teléfono'; b.textContent='📲 Conectar'; b.onclick=abrirConectar;
+  av.parentNode.insertBefore(b, av); })();
+
 /* ================= MÉDICOS (administrador) ================= */
 let editMed=null;
 function pintarMedicos(){
@@ -4442,7 +4469,8 @@ function pintarGoogle(){
     el.innerHTML = `<div class="alert alert-info" style="font-size:13px">✅ <b>Conectada.</b> Todo se guarda en la base de datos de la clínica.</div>`
       + (YO.admin? `<button class="btn btn-secondary btn-sm" onclick="copiarTexto(codigoGoogleClinica(CFG.clave),'Código copiado ✓')">📋 Copiar código del servidor</button> ` : '')
       + `<button class="btn btn-ghost btn-sm" onclick="sincronizar().then(ok=>toast(ok?'Todo al día ✓':'No se pudo conectar'))">🔄 Revisar ahora</button>`
-      + (YO.admin? ` <button class="btn btn-ghost btn-sm" onclick="desconectarClinica()">Desconectar este aparato</button>` : '');
+      + (YO.admin? ` <button class="btn btn-ghost btn-sm" onclick="desconectarClinica()">Desconectar este aparato</button>` : '')
+;
     return;
   }
   if(!YO.admin){ el.innerHTML='<div class="muted">Esta clínica todavía guarda solo en este aparato. El administrador la puede conectar a Google.</div>'; return; }
@@ -5983,7 +6011,7 @@ function actualizarAhora(){
   b.innerHTML='🔄<span class="act-txt"> Actualizar</span>'; b.onclick=actualizarAhora;
   perfil.parentNode.insertBefore(b, perfil);
   const st=document.createElement('style');
-  st.textContent='.btn-act-arriba{background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;margin-left:10px;font:700 13px "Helvetica Neue",Arial,sans-serif;cursor:pointer;white-space:nowrap;flex:none}.btn-act-arriba:hover{background:rgba(255,255,255,.22)}@media(max-width:600px){.btn-act-arriba .act-txt{display:none}.btn-act-arriba{padding:5px 9px;margin-left:6px}}@media(max-width:480px){.topbar{gap:0;padding-left:8px!important;padding-right:8px!important}.btn-act-arriba{padding:4px 7px;margin-left:4px;font-size:12px}.topbar .btn-perfil{margin-left:5px!important}.topbar .salir{margin-left:5px!important;padding:5px 7px!important}.topbar .logo{padding:3px 6px!important}.topbar .logo img{height:27px!important}}';
+  st.textContent='.btn-act-arriba{background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;margin-left:10px;font:700 13px "Helvetica Neue",Arial,sans-serif;cursor:pointer;white-space:nowrap;flex:none}.btn-act-arriba:hover{background:rgba(255,255,255,.22)}@media(max-width:600px){.btn-act-arriba .act-txt,#btnConectar .act-txt{display:none}.btn-act-arriba{padding:5px 9px;margin-left:6px}}@media(max-width:480px){.topbar{gap:0;padding-left:8px!important;padding-right:8px!important}.btn-act-arriba{padding:4px 7px;margin-left:4px;font-size:12px}.topbar .btn-perfil{margin-left:5px!important}.topbar .salir{margin-left:5px!important;padding:5px 7px!important}.topbar .logo{padding:3px 6px!important}.topbar .logo img{height:27px!important}}';
   document.head.appendChild(st);
 })();
 
@@ -5997,6 +6025,7 @@ function actualizarAhora(){
   st.textContent='#cabeceraFija{position:sticky;top:0;z-index:600;box-shadow:0 4px 14px -8px rgba(0,0,0,.45)}body.sin-sesion #cabeceraFija{position:static}';
   document.head.appendChild(st);
 })();
+(function(){ const c=$id('btnConectar'); if(c && !c.querySelector('.act-txt')){ c.innerHTML='📲<span class="act-txt"> Conectar</span>'; c.style.whiteSpace='nowrap'; } })();
 
 /* ================= ACCESO CON CONTRASEÑA TEMPORAL =================
    Al agregar a alguien, la app crea una contraseña temporal (24 horas), se la muestra al administrador
@@ -6272,6 +6301,12 @@ arrancar();
     <li><b>Correo:</b> al agendar la cita, 7 días antes y 1 día antes, a los pacientes que tienen correo.</li>
     <li><b>Mensaje de texto:</b> igual, al agendar, 7 días antes y 1 día antes, desde el teléfono Android de la clínica. Nadie tiene que mandarlos; solo hay que conectar ese teléfono una vez.</li>
   </ul>
+  <h3>📲 Si el teléfono no muestra lo mismo que la computadora</h3>
+  <ol>
+    <li>En la computadora tocá <b>📲 Conectar</b> (arriba, al lado de la 🔔).</li>
+    <li>Escaneá el cuadrito con el teléfono. iPhone: dedo sobre <b>Chrome</b> → <b>Scan QR Code</b>. Android: con la cámara.</li>
+    <li>Entrá con tu correo y tu contraseña.</li>
+  </ol>
   <h3>📱 Conectar el teléfono de la clínica (una sola vez)</h3>
   <ol>
     <li>En el Android de la clínica, abrí Play Store, buscá <b>SMS Gateway for Android</b> e instalala (gratis).</li>
