@@ -78,6 +78,9 @@
     margin:20px 0 10px;padding-bottom:5px;border-bottom:1px solid var(--line);
   }
   .section-title:first-child{margin-top:0;}
+  .cuadro{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0 10px;background:var(--cream);}
+  .cuadro textarea{margin-bottom:0;background:#fff;}
+  .cuadro label:first-child{margin-top:0;}
   .sub-title{font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;font-weight:700;color:var(--teal-deep);margin:16px 0 6px;padding-left:8px;border-left:3px solid var(--teal);}
   .ef-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-family:'Helvetica Neue',Arial,sans-serif;font-weight:700;font-size:13px;color:var(--teal-deep);}
   .ef-area{border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-top:8px;background:#fff;}
@@ -674,8 +677,10 @@
       <div id="espSeccion"></div>
 
       <div class="section-title">Análisis</div>
+      <div class="cuadro">
       <label>Análisis (resultados de laboratorio y exámenes, interpretación clínica, evolución)</label>
       <textarea id="e_analisis" placeholder="Ej: HbA1c 10.6 %, triglicéridos 291, HDL 34.1 → DM2 descontrolada con dislipidemia aterogénica…" style="min-height:80px"></textarea>
+      </div>
 
       <div class="sub-title">Impresión diagnóstica</div>
       <label>Diagnóstico(s)</label>
@@ -721,7 +726,9 @@
       <input id="e_lab_lugar" class="cop-inp" style="width:100%;margin-top:6px" placeholder="Lugar indicado (podés escribirlo o editarlo)" oninput="labSync()">
 
       </div><div class="sub-title">4 · Plan educacional / consejería</div>
+      <div class="cuadro">
       <textarea id="e_educ" placeholder="Ej: se explica enfermedad, signos de alarma, técnica de insulina, adherencia, dieta…"></textarea>
+      </div>
 
       <div class="sub-title">5 · Seguimiento — próxima cita (opcional)</div>
       <div class="row2">
@@ -2725,6 +2732,40 @@ const LAB_AREAS = [
       'Papanicolaou',
     ]
   },
+  {
+    area: 'Imagenología',
+    exams: [
+      'Rayos X de tórax (PA y lateral)',
+      'Rayos X de columna lumbosacra',
+      'Rayos X de rodilla',
+      'Rayos X de mano / muñeca',
+      'Rayos X de pie / tobillo',
+      'Rayos X de abdomen simple',
+      'Ultrasonido abdominal completo',
+      'Ultrasonido hepatobiliar',
+      'Ultrasonido renal y de vías urinarias',
+      'Ultrasonido prostático y vesical',
+      'Ultrasonido pélvico',
+      'Ultrasonido obstétrico',
+      'Ultrasonido de tiroides',
+      'Ultrasonido de mama',
+      'Ultrasonido de partes blandas',
+      'Doppler arterial de miembros inferiores',
+      'Doppler venoso de miembros inferiores',
+      'Doppler de carótidas',
+      'Ecocardiograma',
+      'Mamografía bilateral',
+      'Densitometría ósea (DEXA)',
+      'TAC de cráneo simple',
+      'TAC de tórax',
+      'TAC de abdomen y pelvis',
+      'Resonancia magnética de cerebro',
+      'Resonancia magnética de columna',
+      'Resonancia magnética de rodilla',
+      'Electrocardiograma (ECG)',
+      'Prueba de esfuerzo',
+    ]
+  },
 ];
 const LAB_PRESETS = {
   diabetico: [
@@ -3552,7 +3593,7 @@ mergeDB = function(inc){ if(inc && inc.auto && inc.auto.clave && !(DB.auto && DB
 })();
 
 </script>
-<script>window.APP_VER="79f850e506c0";</script>
+<script>window.APP_VER="1dc9eb75e42f";</script>
 <script type="text/plain" id="gasClinica">
 /* Servidor de la Clínica Seniors (Google Apps Script).
    Se pega UNA SOLA VEZ. Después se actualiza solo: cada vez que la app mejora, este servidor
