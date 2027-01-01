@@ -104,7 +104,7 @@ function pdfoRaya(doc,y){ doc.setDrawColor(...PDFO.AZUL); doc.setLineWidth(.45);
 function pdfoPie(H){
   const doc=H.doc, n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){ doc.setPage(i); pdfoRaya(doc,271.8);
-    H.texto('Dirección: Tica bus 1/2c. al norte.  |  Teléfono: 2222-3467  |  WhatsApp: (505) 7742-1552 / (505) 8786-3608', PDFO.W/2, 275.3, {b:1,fs:7.5,al:'center',color:PDFO.AZUL});
+    H.texto('Dirección: Tica bus 1/2c. al norte.  |  Teléfono: 2222-3467  |  WhatsApp: (505) 7742-1553 / (505) 8786-3608', PDFO.W/2, 275.3, {b:1,fs:7.5,al:'center',color:PDFO.AZUL});
     if(n>1) H.texto('Página '+i+' de '+n, PDFO.X+PDFO.ANCHO, 278.2, {fs:6,al:'right'}); }
 }
 function firmaDe(id){
