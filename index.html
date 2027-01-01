@@ -393,6 +393,9 @@
   .ic-top{font-size:15px;}
   .ic-meta{font-size:12.5px;color:var(--muted);margin-top:3px;}
   .ic-motivo{margin-top:6px;font-size:13.5px;}
+  .ic-pide{margin-top:8px;background:#e8f0fa;border-left:4px solid var(--teal);border-radius:8px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap;}
+  .ic-pide-caja{background:#e8f0fa;border:1.5px solid var(--teal-light);border-radius:12px;padding:12px 14px 2px;margin:4px 0 14px;}
+  .ic-resumen{margin:0 0 14px;font-size:13.5px;} .ic-resumen summary{cursor:pointer;color:var(--teal-deep);font-weight:600;}
   .ic-resp{margin-top:8px;background:#e8f6ee;border-radius:8px;padding:8px 10px;font-size:13px;}
   .ic-epi{white-space:pre-wrap;font-size:12px;background:var(--cream-2);border-radius:8px;padding:10px;max-height:320px;overflow:auto;}
   .ic-urg{font-size:10.5px;font-weight:700;border-radius:8px;padding:2px 7px;margin-left:4px;}
@@ -573,7 +576,8 @@
         <button class="btn btn-primary" onclick="nuevoEncuentro()">+ Nueva evolución (SOAP)</button>
         <button class="btn btn-secondary" onclick="agendarPara(currentPatientId)">📅 Agendar cita</button>
         <button class="btn btn-secondary" onclick="abrirInterconsulta()">🤝 Solicitar interconsulta</button>
-        <button class="btn btn-secondary btn-sm" onclick="reporteCronologico()">Reporte cronológico</button>
+        <button class="btn btn-secondary" onclick="abrirValoracion()">❤️ Valoración cardiológica</button>
+        <button class="btn btn-secondary btn-sm" onclick="reporteCronologico()">📄 Reporte del expediente (PDF)</button>
         <button class="btn btn-secondary btn-sm" onclick="verAntecedentes()">📋 Antecedentes y vacunas</button>
         <button class="btn btn-ghost btn-sm" onclick="editarPaciente()">Editar datos del paciente</button>
         <button class="btn btn-danger btn-sm solo-admin" onclick="eliminarPaciente()">Eliminar paciente</button>
@@ -1094,19 +1098,28 @@
       </div>
       <label>Urgencia</label>
       <select id="ic_urg"><option>Rutina</option><option>Prioritaria</option><option>Urgente</option></select>
-      <label>Motivo: ¿qué necesitás que valore?</label>
-      <textarea id="ic_motivo" placeholder="Ej: paciente con DM2 y deterioro cognitivo reciente, solicito valoración geriátrica integral." onchange="icActualizarEpi()"></textarea>
+      <label>Motivo de la interconsulta (diagnóstico o problema del paciente)</label>
+      <textarea id="ic_motivo" style="min-height:56px" placeholder="Ej: diabetes tipo 2 con dolor de rodilla derecha de 3 meses"></textarea>
+      <details class="ic-resumen"><summary>📋 Resumen del paciente: antecedentes, última consulta y medicamentos (se arma solo)</summary>
+        <div class="muted" style="font-size:12.5px;margin:6px 0">Queda guardado en el expediente del paciente. Al otro doctor <b>no</b> le llega en el aviso: lo ve cuando abre el expediente.</div>
+        <textarea id="ic_epi" style="min-height:260px;font-size:12.5px"></textarea></details>
+      <div class="ic-pide-caja">
+        <div class="section-title" style="margin-top:0">¿Qué necesitás que valore el otro doctor?</div>
+        <select id="ic_pideSel" onchange="icAgregarPide(this)"></select>
+        <textarea id="ic_pide" style="min-height:110px" placeholder="Elegí de la lista o escribí. Sé concreto. Ej: valorar si puede usar antiinflamatorios; valorar si necesita fisioterapia."></textarea>
+      </div>
       <label class="chk"><input type="checkbox" id="ic_agendar" checked> Pedir a recepción que agende la cita con el especialista</label>
       <div class="ic-compartir"><label class="chk"><input type="checkbox" id="ic_compartir"> <b id="ic_compartirTxt">Compartir el expediente con el doctor elegido</b></label>
-        <div class="muted" style="font-size:12.5px;margin:2px 0 0 26px">Si no lo compartís, no va a poder ver el expediente. Después le podés quitar el permiso en <b>Editar datos del paciente → Compartir</b>.</div></div>
-      <label>Epicrisis (se armó sola con el expediente; podés corregirla)</label>
-      <textarea id="ic_epi" style="min-height:260px;font-size:12.5px"></textarea>
+        <div class="muted" style="font-size:12.5px;margin:2px 0 0 26px">Cuando el otro doctor mande su respuesta, el expediente <b>se deja de compartir solo</b>.</div></div>
       <div class="actions">
         <button class="btn btn-primary" onclick="enviarInterconsulta()">📨 Compartir expediente y enviar</button>
         <button class="btn btn-ghost btn-sm" onclick="abrirDetalle(IC_PACIENTE)">Cancelar</button>
       </div>
     </div>
   </div>
+
+  <!-- ===== VISTA: VALORACIÓN CARDIOLÓGICA (shared/valoracion.js) ===== -->
+  <div class="view" id="view-valoracion"></div>
 
   <!-- ===== VISTA: EQUIPO (todos ven el perfil de los demás, sin cambiar nada) ===== -->
   <div class="view" id="view-equipo">
@@ -1280,9 +1293,9 @@ function mergePat(cur, inc){
   (inc.citas||[]).forEach(function(c){ var x=cm[c.id]; if(!x || (c.mod||'')>(x.mod||'')) cm[c.id]=c; });
   var borrado=!!(cur.borrado||inc.borrado);
   if((Number(inc._upd)||0) > (Number(cur._upd)||0)){
-    for(k in inc){ if(k!=='encuentros' && k!=='citas' && k!=='interconsultas' && k!=='escalas' && k!=='adjuntos' && k!=='_srv') cur[k]=inc[k]; }
+    for(k in inc){ if(k!=='encuentros' && k!=='citas' && k!=='interconsultas' && k!=='escalas' && k!=='adjuntos' && k!=='valoraciones' && k!=='_srv') cur[k]=inc[k]; }
   }
-  ['interconsultas','escalas','adjuntos'].forEach(function(lista){
+  ['interconsultas','escalas','adjuntos','valoraciones'].forEach(function(lista){
     var im={};
     (cur[lista]||[]).forEach(function(x){ im[x.id]=x; });
     (inc[lista]||[]).forEach(function(x){ var y=im[x.id]; if(!y || (x.mod||'')>(y.mod||'')) im[x.id]=y? Object.assign({}, y, x) : x; });
@@ -1323,7 +1336,7 @@ function clinGuardar(){
       if(citAntes[c.id]) return;
       if(!c.medicoId) c.medicoId = CITA_MED || (esRecep()? p.medicoId : YO.id);
       if(!c.creadoPor) c.creadoPor=YO.id;
-      if(c.medicoId && c.medicoId!==p.medicoId){ p.compartidos=p.compartidos||[]; if(p.compartidos.indexOf(c.medicoId)<0) p.compartidos.push(c.medicoId); }
+      if(c.medicoId && c.medicoId!==p.medicoId){ p.compartidos=p.compartidos||[]; if(p.compartidos.indexOf(c.medicoId)<0){ p.compartidos.push(c.medicoId); p.compEd=new Date().toISOString(); } }
     });
     if(SNAP[p.id]===JSON.stringify(p)) continue;
     anotarCambios(antes, p);
@@ -1356,7 +1369,7 @@ function anotarCambios(a, p){
   Object.keys(ea).forEach(id=>{ if(!ep[id]){ p._encBorr=(p._encBorr||[]).concat(id); registrar('Borró una consulta de', n); } });
   (p.citas||[]).forEach(c=>{ if(!ca[c.id]) registrar('Agendó cita a', n+' — '+(c.fecha||'')+(c.hora?' '+c.hora:'')+(c.medicoId?' con '+nombreMedico(c.medicoId):'')); });
   Object.keys(ca).forEach(id=>{ if(!cp[id]) p._citBorr=(p._citBorr||[]).concat(id); });
-  const cab=o=>{ const x=Object.assign({},o); ['encuentros','citas','interconsultas','escalas','adjuntos','_upd','_encBorr','_citBorr','modificado'].forEach(k=>delete x[k]); return JSON.stringify(x); };
+  const cab=o=>{ const x=Object.assign({},o); ['encuentros','citas','interconsultas','escalas','adjuntos','valoraciones','compEd','_upd','_encBorr','_citBorr','modificado'].forEach(k=>delete x[k]); return JSON.stringify(x); };
   if(cab(a)!==cab(p)) registrar('Actualizó los datos de', n);
 }
 function registrar(accion, detalle){
@@ -1441,7 +1454,7 @@ function aplicarServidor(r){
     if(ip._sinAcceso){ if(porId[ip.id] && !YO.admin){ FULL.patients=FULL.patients.filter(p=>p.id!==ip.id); delete porId[ip.id]; } return; }
     delete ip._srv;
     const c=porId[ip.id];
-    if(c) mergePat(c, ip); else { FULL.patients.push(ip); porId[ip.id]=ip; }
+    if(c){ mergePat(c, ip); if(!FULL.pend[ip.id]){ if(ip.medicoId) c.medicoId=ip.medicoId; if(ip.compartidos) c.compartidos=ip.compartidos; } } else { FULL.patients.push(ip); porId[ip.id]=ip; }
   });
   if(r.medicos){
     // lo que el servidor no manda (foto, nombre por partes en servidores viejos) se conserva
@@ -3797,7 +3810,7 @@ mergeDB = function(inc){ if(inc && inc.auto && inc.auto.clave && !(DB.auto && DB
 })();
 
 </script>
-<script>window.APP_VER="357290dadcfe";</script>
+<script>window.APP_VER="4e1da501e679";</script>
 <script type="text/plain" id="gasClinica">
 /* Servidor de la Clínica Seniors (Google Apps Script).
    Se pega UNA SOLA VEZ. Después se actualiza solo: cada vez que la app mejora, este servidor
@@ -4996,7 +5009,7 @@ const _readPatientFormOrig=readPatientForm;
 readPatientForm=function(){
   const d=_readPatientFormOrig();
   const p=editingPatientId? getPatient(editingPatientId) : null;
-  if(puedeCompartir(p) && !$id('f_compartirBox').classList.contains('hidden')) d.compartidos=leerCompartir();
+  if(puedeCompartir(p) && !$id('f_compartirBox').classList.contains('hidden')) { d.compartidos=leerCompartir(); if(d.compartidos.slice().sort().join()!==((p&&p.compartidos)||[]).slice().sort().join()) d.compEd=new Date().toISOString(); }
   return d;
 };
 const _eliminarOrig=eliminarPaciente;
@@ -5255,7 +5268,7 @@ function icTodas(){ const out=[]; DB.patients.forEach(p=>(p.interconsultas||[]).
 function icCita(p, ic){ return (p.citas||[]).find(c=>(c.medicoId||p.medicoId)===ic.para && c.estado!=='borrar' && (c.mod||'')>=(ic.fecha||'')); }
 function icRecibidas(){ return icTodas().filter(x=>x.ic.para===YO.id); }
 function icPedidas(){ return icTodas().filter(x=>x.ic.de===YO.id); }
-function icPorAgendar(){ return icTodas().filter(x=>x.ic.agendar && x.ic.estado!=='rechazada' && !icCita(x.p, x.ic)); }
+function icPorAgendar(){ return icTodas().filter(x=>x.ic.agendar && x.ic.estado!=='rechazada' && x.ic.estado!=='respondida' && !icCita(x.p, x.ic)); }
 function icNuevas(){ return esRecep()? icPorAgendar().length : icRecibidas().filter(x=>x.ic.estado==='pendiente').length + icPedidas().filter(x=>x.ic.estado==='respondida' && !x.ic.vista).length; }
 function actualizarCampana(){
   const b=$id('btnAvisos'); if(!b) return;
@@ -5306,7 +5319,7 @@ function abrirInterconsulta(){
   $id('ic_esp').innerHTML='<option value="">Todas las especialidades</option>'+esps.map(e=>`<option>${esc(e)}</option>`).join('');
   icFiltrarMedicos();
   $id('ic_paciente').textContent=p.nombre+' · Exp. '+(p.expediente||'');
-  $id('ic_motivo').value=''; $id('ic_urg').value='Rutina'; $id('ic_agendar').checked=true;
+  const ult=lastEncounter(p); $id('ic_motivo').value=ult? String(ult.dx||ult.mc||'').trim() : ''; $id('ic_pide').value=''; $id('ic_urg').value='Rutina'; $id('ic_agendar').checked=true;
   $id('ic_epi').value=generarEpicrisis(p,'');
   showView('interconsulta');
 }
@@ -5322,26 +5335,68 @@ function icPintarCompartir(){
   const ya=m && p && (m.id===p.medicoId || (p.compartidos||[]).indexOf(m.id)>=0);
   $id('ic_compartirTxt').textContent = m? (ya? 'El expediente ya está compartido con '+m.nombre : 'Compartir el expediente con '+m.nombre) : 'Compartir el expediente con el doctor elegido';
   $id('ic_compartir').checked=!!ya;
+  icPidePintar();
 }
-function icActualizarEpi(){
-  const p=getPatient(IC_PACIENTE); if(!p) return;
-  const t=$id('ic_epi').value; if(!t || /^EPICRISIS — RESUMEN DEL EXPEDIENTE CLÍNICO/.test(t)) $id('ic_epi').value=generarEpicrisis(p, $id('ic_motivo').value.trim());
+/* lo que se le puede pedir al otro doctor: lo de su especialidad primero y lo general después */
+const IC_PIDE_GENERAL=['Valorar si se cambian los medicamentos actuales','Valorar si puede usar este medicamento: ','Confirmar o descartar el diagnóstico de: ','Recomendar tratamiento','Indicar qué estudios hacen falta','Valorar si necesita cirugía o procedimiento','Valorar riesgo antes de una cirugía','Dar seguimiento conjunto','Valorar si hay que ingresarlo o referirlo al hospital'];
+const IC_PIDE={
+  interna:['Valorar si puede usar este medicamento (por riñón, hígado o corazón): ','Revisar interacciones entre sus medicamentos','Ajustar tratamiento de presión arterial','Ajustar tratamiento de diabetes','Valoración preoperatoria'],
+  general:['Dar seguimiento de sus enfermedades crónicas','Control y referencia según evolución'],
+  geriatria:['Valoración geriátrica integral','Revisar si toma medicamentos de más','Valorar deterioro de la memoria','Valorar riesgo de caídas'],
+  diabetes:['Ajustar tratamiento de diabetes','Valorar si necesita iniciar insulina','Valorar tiroides','Valorar tratamiento para obesidad'],
+  cardio:['Valoración cardiológica preoperatoria','Valorar si necesita ecocardiograma, Holter o prueba de esfuerzo','Valorar dolor de pecho','Valorar arritmia o palpitaciones','Valorar si se puede suspender el anticoagulante o antiagregante: ','Ajustar tratamiento de insuficiencia cardíaca'],
+  neumo:['Valorar falta de aire','Ajustar inhaladores','Valorar si necesita espirometría','Valorar apnea del sueño'],
+  gastro:['Valorar si necesita endoscopía o colonoscopía','Valorar sangrado digestivo','Valorar enzimas hepáticas alteradas'],
+  colo:['Valorar sangrado rectal','Valorar si necesita colonoscopía','Valorar hemorroides, fístula o fisura'],
+  nefro:['Valorar función renal','Ajustar dosis de medicamentos según la función renal','Valorar proteína en la orina','Valorar si necesita diálisis'],
+  uro:['Valorar próstata','Valorar cálculos renales','Valorar sangre en la orina','Valorar incontinencia urinaria'],
+  reuma:['Valorar artritis','Valorar si necesita medicamento modificador de la enfermedad','Valorar osteoporosis'],
+  neuro:['Valorar dolor de cabeza','Valorar crisis convulsivas','Valorar si necesita tomografía, resonancia o electroencefalograma','Valorar deterioro de la memoria','Valorar debilidad o adormecimiento'],
+  psiquiatria:['Valorar si necesita medicamento psiquiátrico','Valorar si se cambia o suspende el medicamento psiquiátrico','Valorar riesgo suicida','Valorar depresión o ansiedad','Valorar insomnio'],
+  psicologia:['Valorar si necesita psicoterapia','Evaluación psicológica','Apoyo en duelo o crisis','Apoyo para adherencia al tratamiento'],
+  orto:['Valorar si necesita cirugía','Valorar si necesita infiltración','Valorar si necesita fisioterapia','Valorar fractura o lesión','Valorar si necesita radiografía o resonancia'],
+  rehab:['Valorar si necesita fisioterapia y cuántas sesiones','Plan de rehabilitación','Valorar si necesita bastón, andadera u otro apoyo','Manejo del dolor sin medicamentos'],
+  nutricion:['Plan de alimentación','Valorar desnutrición','Plan para bajar de peso','Plan de alimentación para diabetes o riñón'],
+  pedia:['Valorar crecimiento y desarrollo','Revisar esquema de vacunas'],
+  gineco:['Valorar sangrado anormal','Control de embarazo de alto riesgo','Valorar método de planificación según sus enfermedades','Valorar masa o quiste','Valorar terapia hormonal'],
+  cirugia:['Valorar si necesita cirugía','Valorar hernia','Valorar vesícula','Valorar biopsia o extirpación de lesión','Manejo de herida'],
+  vascular:['Valorar várices o úlcera venosa','Valorar circulación arterial de las piernas','Valorar pie diabético','Valorar trombosis','Valorar si necesita Doppler'],
+  derma:['Valorar lesión sospechosa','Valorar si necesita biopsia de piel','Ajustar tratamiento de la piel'],
+  oftalmo:['Revisar fondo de ojo por diabetes','Revisar fondo de ojo por presión alta','Valorar catarata','Valorar glaucoma','Valorar pérdida de visión'],
+  orl:['Valorar pérdida de audición','Valorar mareo o vértigo','Valorar sinusitis crónica','Valorar masa en el cuello'],
+  alergia:['Valorar alergia a medicamentos','Valorar pruebas de alergia'],
+  dolor:['Ajustar tratamiento del dolor','Valorar si necesita bloqueo o infiltración','Valoración preanestésica'],
+  odonto:['Valorar foco de infección dental','Valorar boca antes de cirugía o tratamiento'],
+  onco:['Valorar masa sospechosa','Valorar tratamiento oncológico','Valorar cuidados paliativos'],
+  radiologia:['Recomendar qué estudio de imagen conviene','Revisar las imágenes del expediente'],
+  enfermeria:['Curación de herida','Enseñar a aplicarse insulina']
+};
+function icPidePintar(){
+  const m=FULL.medicos[$id('ic_med').value], esp=$id('ic_esp').value;
+  const claves=plantillasDe(m||{especialidad:esp}).filter(k=>k!=='ekg' && IC_PIDE[k] && (m||esp));
+  const op=x=>`<option value="${esc(x)}">${esc(x.replace(/: $/,'…'))}</option>`;
+  $id('ic_pideSel').innerHTML='<option value="">➕ Elegí de la lista…</option>'+claves.map(k=>`<optgroup label="${esc(PLANTILLAS[k].n)}">${IC_PIDE[k].map(op).join('')}</optgroup>`).join('')+`<optgroup label="Para cualquier especialidad">${IC_PIDE_GENERAL.map(op).join('')}</optgroup>`;
+}
+function icAgregarPide(sel){
+  const v=sel.value; sel.value=''; if(!v) return;
+  const t=$id('ic_pide'), ya=t.value.replace(/\s+$/,'');
+  t.value=(ya? ya+'\n' : '')+'• '+v; if(/: $/.test(v)){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); }
 }
 function enviarInterconsulta(){
   const p=getPatient(IC_PACIENTE); if(!p) return;
-  const para=$id('ic_med').value, motivo=$id('ic_motivo').value.trim();
+  const para=$id('ic_med').value, motivo=$id('ic_motivo').value.trim(), pide=$id('ic_pide').value.trim();
   if(!para) return alert('Elegí el doctor al que le pedís la interconsulta.');
-  if(!motivo) return alert('Escribí el motivo: qué necesitás que valore el especialista.');
-  if(!$id('ic_compartir').checked) return alert('Primero marcá "Compartir el expediente con '+(FULL.medicos[para]||{}).nombre+'".\n\nSi no se lo compartís, no va a poder ver el expediente del paciente. Después le podés quitar el permiso en Editar datos del paciente → Compartir.');
-  icActualizarEpi();
+  if(!motivo) return alert('Escribí el motivo de la interconsulta.');
+  if(!pide || /(^|\n)[^\n]*: ?$/.test($id('ic_pide').value.trim())) return alert(pide? 'Completá lo que dejaste a medias en «¿Qué necesitás que valore el otro doctor?».' : 'Escribí o elegí qué necesitás que valore el otro doctor.');
+  if(!$id('ic_compartir').checked) return alert('Primero marcá "Compartir el expediente con '+(FULL.medicos[para]||{}).nombre+'".\n\nSi no se lo compartís, no va a poder ver el expediente del paciente. Cuando mande su respuesta, se deja de compartir solo.');
   const m=FULL.medicos[para], now=new Date().toISOString();
   p.interconsultas=p.interconsultas||[];
   p.interconsultas.push({id:'ic'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), de:YO.id, deNombre:YO.nombre, para, paraNombre:m.nombre,
-    motivo, urgencia:$id('ic_urg').value, epicrisis:$id('ic_epi').value, agendar:$id('ic_agendar').checked, fecha:now, estado:'pendiente', mod:now});
+    motivo, pide, urgencia:$id('ic_urg').value, epicrisis:$id('ic_epi').value, agendar:$id('ic_agendar').checked, fecha:now, estado:'pendiente', mod:now});
   p.compartidos=p.compartidos||[]; if(para!==p.medicoId && p.compartidos.indexOf(para)<0) p.compartidos.push(para);
-  p.modificado=now;
+  p.compEd=now; p.modificado=now;
   saveDB(DB);
-  registrar('Solicitó interconsulta a', m.nombre+' para '+p.nombre+' — '+motivo.slice(0,80));
+  registrar('Solicitó interconsulta a', m.nombre+' para '+p.nombre+' — '+pide.replace(/\s+/g,' ').slice(0,80));
   toast('Expediente compartido e interconsulta enviada a '+m.nombre+' ✓');
   abrirDetalle(p.id);
 }
@@ -5352,17 +5407,39 @@ function icCambiar(pid, id, cambios, accion){
   saveDB(DB); if(accion) registrar(accion, p.nombre); pintarAvisos(); actualizarCampana();
 }
 function icAceptar(pid,id){ icCambiar(pid,id,{estado:'aceptada', fechaAcepta:new Date().toISOString()}, 'Aceptó la interconsulta de'); toast('Interconsulta aceptada ✓'); }
-function icRechazar(pid,id){ const r=prompt('¿Por qué no podés atender esta interconsulta? (se le avisa al médico que la pidió)'); if(r===null) return; icCambiar(pid,id,{estado:'rechazada', respuesta:r, fechaResp:new Date().toISOString(), respondidoPor:YO.id}, 'Rechazó la interconsulta de'); }
-function icResponder(pid,id){
-  const t=($id('icr_'+id)||{}).value||''; if(!t.trim()) return alert('Escribí tu respuesta / recomendaciones para el médico que la pidió.');
-  icCambiar(pid,id,{estado:'respondida', respuesta:t.trim(), fechaResp:new Date().toISOString(), respondidoPor:YO.id}, 'Respondió la interconsulta de');
-  toast('Respuesta enviada ✓');
+/* al responder (o no aceptar), el especialista deja de ver el expediente: nadie tiene que quitar nada.
+   El servidor hace lo mismo, así queda igual en todos los aparatos. */
+function icDejarDeCompartir(pid){
+  const p=getPatient(pid); if(!p || p.medicoId===YO.id) return;
+  if((p.interconsultas||[]).some(x=>x.para===YO.id && (x.estado==='pendiente'||x.estado==='aceptada'))) return;   // todavía le debe otra respuesta
+  p.compartidos=(p.compartidos||[]).filter(x=>x!==YO.id); SNAP[p.id]=JSON.stringify(p);
+  if(currentPatientId===pid && !puedoVer(p)) currentPatientId=null;
+  recargarVista(); guardarFull(); pintarAvisos(); refreshStats();
+}
+async function icListoParaCerrar(pid){
+  const falta=()=>(FULL.adjPend||[]).some(x=>x.pid===pid);
+  if(falta()){ toast('Terminando de subir los archivos del paciente…'); await subirPendientes(); }
+  if(!falta()) return true;
+  alert('Todavía hay un archivo de este paciente que no termina de subir. Esperá un momento con internet y volvé a mandar la respuesta.'); return false;
+}
+async function icRechazar(pid,id){
+  const r=prompt('¿Por qué no podés atender esta interconsulta? (se le avisa al médico que la pidió)'); if(r===null) return;
+  if(!await icListoParaCerrar(pid)) return;
+  icCambiar(pid,id,{estado:'rechazada', respuesta:r, fechaResp:new Date().toISOString(), respondidoPor:YO.id}, 'Rechazó la interconsulta de');
+  icDejarDeCompartir(pid); toast('Se le avisó al médico ✓');
+}
+async function icResponder(pid,id){
+  const t=(($id('icr_'+id)||{}).value||'').trim(); if(!t) return alert('Escribí tu respuesta / recomendaciones para el médico que la pidió.');
+  if(!await icListoParaCerrar(pid)) return;
+  icCambiar(pid,id,{estado:'respondida', respuesta:t, fechaResp:new Date().toISOString(), respondidoPor:YO.id}, 'Respondió la interconsulta de');
+  icDejarDeCompartir(pid); toast('Respuesta enviada ✓ El expediente se dejó de compartir');
 }
 function icVista(pid,id){ icCambiar(pid,id,{vista:true}); }
 function icAgendar(pid,id){
   const {ic}=icBuscar(pid,id); if(!ic) return;
   agendarPara(pid); setTimeout(()=>{ const s=$id('cita_medico'); if(s) s.value=ic.para; const mo=$id('cita_motivo'); if(mo && !mo.value) mo.value='Interconsulta'+(ic.motivo? ': '+ic.motivo.slice(0,60) : ' con '+(ic.paraNombre||nombreMedico(ic.para))); }, 50);
 }
+function icCuerpo(ic){ return `<div class="ic-motivo"><b>Motivo de la interconsulta:</b> ${esc(ic.motivo)}</div>`+(ic.pide? `<div class="ic-pide"><b>Qué necesita que valore:</b>\n${esc(ic.pide)}</div>` : ''); }
 function icItem(x, modo){
   const {p,ic}=x, cita=icCita(p,ic);
   const citaTxt=cita? `📅 Cita: <b>${esc(diaSemana(cita.fecha))} ${esc(fmtDate(cita.fecha))}${cita.hora?' '+esc(horaBonita(cita.hora)):''}</b>` : (ic.agendar? '📅 <b>Falta agendar la cita</b> (recepción ya fue avisada)' : '📅 Sin cita todavía');
@@ -5374,9 +5451,8 @@ function icItem(x, modo){
       <div class="cita-btns"><button class="btn btn-primary btn-sm" onclick="icAgendar('${p.id}','${ic.id}')">📅 Agendar cita</button></div></div>`;
     return h;
   }
-  h+=`<div class="ic-motivo"><b>Motivo:</b> ${esc(ic.motivo)}</div><div class="ic-meta">${citaTxt}</div>
-    <details><summary>Ver epicrisis</summary><pre class="ic-epi">${esc(ic.epicrisis||'')}</pre></details>`;
-  if(ic.respuesta) h+=`<div class="ic-resp"><b>${ic.estado==='rechazada'?'Motivo del rechazo':'Respuesta'}:</b> ${esc(ic.respuesta)}</div>`;
+  h+=icCuerpo(ic)+`<div class="ic-meta">${citaTxt}</div>`;
+  if(ic.respuesta) h+=`<div class="ic-resp" style="white-space:pre-wrap"><b>${ic.estado==='rechazada'?'Motivo del rechazo':'Respuesta'}:</b> ${esc(ic.respuesta)}</div>`;
   h+='<div class="cita-btns">';
   if(modo==='rec'){
     if(ic.estado==='pendiente') h+=`<button class="btn btn-primary btn-sm" onclick="icAceptar('${p.id}','${ic.id}')">✅ Aceptar</button>`;
@@ -5389,7 +5465,8 @@ function icItem(x, modo){
   }
   h+='</div>';
   if(modo==='rec' && (ic.estado==='pendiente'||ic.estado==='aceptada')) h+=`<label>Responder / recomendaciones</label><textarea id="icr_${ic.id}" placeholder="Valoración, diagnóstico y recomendaciones para el médico tratante"></textarea>
-    <button class="btn btn-primary btn-sm" style="margin-top:6px" onclick="icResponder('${p.id}','${ic.id}')">📨 Enviar respuesta</button>`;
+    <button class="btn btn-primary btn-sm" style="margin-top:6px" onclick="icResponder('${p.id}','${ic.id}')">📨 Enviar respuesta</button>
+    <div class="ic-meta">Antes de enviar, guardá tu consulta en el expediente: al mandar la respuesta se deja de compartir solo.</div>`;
   return h+'</div>';
 }
 function pintarAvisos(){
@@ -5403,14 +5480,18 @@ function pintarAvisos(){
   box.innerHTML=`<h2>📥 Me pidieron interconsulta</h2>${r.map(x=>icItem(x,'rec')).join('')||'<div class="muted">No tenés interconsultas.</div>'}
     <h2 style="margin-top:18px">📤 Interconsultas que pedí</h2>${e.map(x=>icItem(x,'env')).join('')||'<div class="muted">No has pedido interconsultas.</div>'}`;
 }
-/* en el expediente: interconsultas de este paciente */
-const _lineaMedicosOrig=lineaMedicos;
-lineaMedicos=function(p){
-  let h=_lineaMedicosOrig(p);
-  const l=(p.interconsultas||[]).filter(ic=>!esRecep());
-  if(l.length) h+=`<div class="kv">🤝 Interconsultas: ${l.map(ic=>esc((ic.paraNombre||nombreMedico(ic.para)))+' ('+({pendiente:'pendiente',aceptada:'aceptada',respondida:'respondida',rechazada:'rechazada'}[ic.estado]||ic.estado)+')').join(', ')} · <a href="#" onclick="showView('avisos');return false">ver</a></div>`;
-  return h;
-};
+/* en el expediente: interconsultas de este paciente, con el resumen completo y la respuesta */
+function interconsultasDelPaciente(p){
+  const l=(p.interconsultas||[]).slice().sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
+  if(!l.length || esRecep()) return '';
+  const abierta=l.some(ic=>ic.para===YO.id && (ic.estado==='pendiente'||ic.estado==='aceptada'));
+  return `<details class="adj-box" ${abierta?'open':''}><summary><b>🤝 Interconsultas (${l.length})</b></summary>${l.map(ic=>`<div class="ic-item">
+    <div class="ic-top"><b>${esc(ic.deNombre||nombreMedico(ic.de))}</b> → <b>${esc(ic.paraNombre||nombreMedico(ic.para))}</b> ${urgTag(ic.urgencia)} ${estTag(ic)}</div>
+    <div class="ic-meta">${esc(fmtDateTime(ic.fecha))}</div>${icCuerpo(ic)}
+    ${ic.epicrisis?`<details><summary>Ver resumen del paciente</summary><pre class="ic-epi">${esc(ic.epicrisis)}</pre></details>`:''}
+    ${ic.respuesta?`<div class="ic-resp" style="white-space:pre-wrap"><b>${ic.estado==='rechazada'?'Motivo del rechazo':'Respuesta'}</b> (${esc(fmtDateTime(ic.fechaResp))}): ${esc(ic.respuesta)}</div>`:''}
+    ${ic.para===YO.id && (ic.estado==='pendiente'||ic.estado==='aceptada')?`<button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="showView('avisos')">📨 Responder</button>`:''}</div>`).join('')}</details>`;
+}
 /* vistas y aviso al entrar */
 const _showViewIC=showView;
 showView=function(v){
@@ -6023,7 +6104,7 @@ function adjuntosDelPaciente(p){
       ${a.fileId? `<button class="btn btn-ghost btn-sm" onclick="verAdjunto('${p.id}','${a.id}')">Ver</button>` : '<small class="muted">⏳ por subir</small>'}</div>`).join('') || '<div class="muted" style="font-size:13px">Todavía no hay estudios ni documentos.</div>'}</div>`;
 }
 const _resumenHTMLAdj=resumenHTML;
-resumenHTML=function(p){ return _resumenHTMLAdj(p) + escalasDelPaciente(p) + adjuntosDelPaciente(p); };
+resumenHTML=function(p){ return _resumenHTMLAdj(p) + interconsultasDelPaciente(p) + valoracionesDelPaciente(p) + escalasDelPaciente(p) + adjuntosDelPaciente(p); };
 
 function leerArchivo(f){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(r.error); r.readAsDataURL(f); }); }
 function achicarImagen(dataUrl, max){
@@ -7047,9 +7128,17 @@ arrancar();
   <p class="ins-nota">El teléfono tiene que quedar con chip, internet y cargado.</p>
   <h3>🤝 Interconsultas</h3>
   <ol>
-    <li>En el expediente tocá <b>Solicitar interconsulta</b>, elegí el doctor, la urgencia y el motivo.</li>
-    <li>La epicrisis se arma sola; revisala y tocá <b>Compartir expediente y enviar</b>.</li>
-    <li>Al especialista le llega aviso en la 🔔 y por correo; recepción agenda la cita.</li>
+    <li>En el expediente tocá <b>Solicitar interconsulta</b> y elegí el doctor y la urgencia.</li>
+    <li>Revisá el motivo y, en <b>¿Qué necesitás que valore el otro doctor?</b>, elegí de la lista o escribí lo concreto.</li>
+    <li>Marcá <b>Compartir el expediente</b> y tocá <b>Compartir expediente y enviar</b>.</li>
+    <li>Al otro doctor le llegan solo el motivo y lo que necesitás; el historial lo ve al abrir el expediente.</li>
+    <li>Cuando manda su respuesta, el expediente <b>se deja de compartir solo</b>. Para otra interconsulta, se comparte de nuevo.</li>
+  </ol>
+  <h3>❤️ Valoración cardiológica</h3>
+  <ol>
+    <li>En el expediente tocá <b>Valoración cardiológica</b>. Lo que ya está en el expediente sale lleno: revisalo.</li>
+    <li>Elegí de los menús o escribí. El total del RCRI se suma solo.</li>
+    <li>Tocá <b>Guardar y generar PDF</b>: sale en el formato de la clínica, con tu nombre, tu código MINSA y tu firma.</li>
   </ol>
   <h3>📊 Escalas y criterios</h3>
   <ol>
@@ -7067,5 +7156,6 @@ arrancar();
 </template>
 <script src="shared/instrucciones.js" data-en="ninguno"></script>
 <script src="shared/actualizar.js" data-cache="clinica-"></script>
+<script src="shared/valoracion.js"></script>
 </body>
 </html>
