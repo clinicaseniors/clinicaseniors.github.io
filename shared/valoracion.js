@@ -165,30 +165,55 @@ function vcNueva(p){
     pa:u.pa||'', fc:u.fc||'', fr:u.fr||'', peso:u.peso||'', talla:talla>0?String(+talla.toFixed(2)):'',
     ecgF:ekg.fecha?String(ekg.fecha).slice(0,10):'', ritmo:k.ritmo||'', ecgFc:k.fc||'', hallazgos:k.conclusion||''};
   v._de = u.fecha||'';
-  vcRelacionar(v, VC_ANT); return v;
+  return v;
 }
-/* lo que se marca en antecedentes o laboratorio suma solo en el RCRI */
-function vcRelacionar(v, cambiados){
-  const pon=(x,si)=>{ v.rcri=(v.rcri||[]).filter(y=>y!==x); if(si) v.rcri.push(x); };
-  const a=x=>(v.ant||[]).includes(x);
-  if(cambiados.includes('Cardiopatía isquémica')) pon(VC_RCRI[1], a('Cardiopatía isquémica'));
-  if(cambiados.includes('Insuf. cardíaca')) pon(VC_RCRI[2], a('Insuf. cardíaca'));
-  if(cambiados.includes('ACV/AIT')) pon(VC_RCRI[3], a('ACV/AIT'));
-  if(cambiados.includes('DM')) pon(VC_RCRI[4], a('DM') && v.insulina==='Sí');
-  if(cambiados.includes('cr')) pon(VC_RCRI[5], parseFloat(String(v.cr||'').replace(',','.'))>=2);
+/* las escalas (shared/preguntas.js): lo que ya se sabe se responde solo; lo que responde el médico manda */
+const VC_RQ=[['Bajo (<1%)','Ojos, dental, mama, tiroides, superficial o reconstructiva, ginecológica menor, ortopédica menor, próstata transuretral'],
+  ['Intermedio (1–5%)','Vesícula, hernia hiatal, bazo, carótida, cabeza y cuello, neurológica, cadera o columna, ginecológica o urológica mayor, trasplante renal'],
+  ['Alto (>5%)','Aorta o vascular mayor, amputación, páncreas o duodeno, hígado, esófago, perforación intestinal, suprarrenal, cistectomía total, neumonectomía, trasplante de hígado o pulmón']];
+function vcEscalas(v, p){
+  v._sexo=p.sexo||''; if(!v.edad) v.edad=p.edad||'';
+  const vieja=!v.esc; v.esc=v.esc||{};
+  Object.keys(ESC_CV).forEach(k=>{ if(v.esc[k]) return; const e=v.esc[k]={r:[],m:[]}; if(!vieja || !v.id) return;
+    if(k==='rcri') ESC_CV.rcri.q.forEach((q,i)=>{ e.r[i]=(v.rcri||[]).includes(q[0])?1:0; e.m[i]=1; });
+    else if(v[k]) e.previo=v[k]; });   // hecha antes de que existieran las preguntas: se respeta lo que se marcó
+  vcSumar(v);
 }
+function vcSumar(v){
+  Object.keys(ESC_CV).forEach(k=>{ const E=ESC_CV[k], e=v.esc[k];
+    E.q.forEach((q,i)=>{ if(e.m[i]) return; const a=q[2]? q[2](v) : null; e.r[i]= a===true?1:a===false?0:null; e.m[i]=0; });
+    const R=escCV(k,e);
+    if(k==='rcri') v.rcri=E.q.filter((q,i)=>e.r[i]===1).map(q=>q[0]);
+    else v[k]= e.previo && !e.ne && !e.m.some(Boolean) ? e.previo : R.cat; });
+}
+/* en los registros: RCRI sin terminar no se muestra como si fuera el total */
+function vcRCRI(v){ const e=v.esc&&v.esc.rcri; return e && escCV('rcri',e).faltan ? '' : String((v.rcri||[]).length); }
 function vcIMC(v){ const p=parseFloat(String(v.peso||'').replace(',','.')); let t=parseFloat(String(v.talla||'').replace(',','.')); if(t>3) t/=100; return p>0&&t>0? (p/(t*t)).toFixed(1) : ''; }
 
 /* ---------- formulario ---------- */
-const vcSel=(k,l,o)=>`<div><label for="vc_${k}">${l}</label><select id="vc_${k}" data-vc="${k}"><option value="">— Elegí —</option>${o.map(x=>`<option${VC[k]===x?' selected':''}>${esc(x)}</option>`).join('')}</select></div>`;
+const vcTxt=(k,l)=>`<input id="vc_${k}_txt" data-vc="${k}_txt" value="${vcAtr(VC[k+'_txt'])}" placeholder="…o escribí" aria-label="${l}: escribir" autocomplete="off" style="margin-top:4px">`;
+const vcSel=(k,l,o)=>`<div><label for="vc_${k}">${l}</label><select id="vc_${k}" data-vc="${k}"><option value="">— Elegí —</option>${o.map(x=>`<option${VC[k]===x?' selected':''}>${esc(x)}</option>`).join('')}</select>${vcTxt(k,l)}</div>`;
 const vcInp=(k,l,o)=>{ o=o||{}; return `<div><label for="vc_${k}">${l}</label><input id="vc_${k}" data-vc="${k}" value="${vcAtr(VC[k])}" ${o.t?`type="${o.t}"`:''} ${o.num?'inputmode="decimal"':''} ${o.ro?'readonly':''} placeholder="${vcAtr(o.ph)}" autocomplete="off"></div>`; };
 function vcAtr(s){ return esc(s).replace(/"/g,'&quot;'); }
 /* menú + texto libre: lo que se elige se agrega al cuadro y se puede corregir */
 const vcLibre=(k,l,o,sep)=>`<div><label for="vc_${k}">${l}</label><select aria-label="Elegir: ${l}" onchange="vcAgregar('${k}',this,'${sep||', '}')"><option value="">➕ Elegí de la lista…</option>${o.map(x=>`<option value="${vcAtr(x)}">${esc(x)}</option>`).join('')}</select>
   <textarea id="vc_${k}" data-vc="${k}" placeholder="…o escribí" style="min-height:${sep?76:48}px;margin-top:-4px">${esc(VC[k])}</textarea></div>`;
 /* menú donde se eligen varias: quedan como etiquetas que se quitan con un toque */
-const vcVarias=(k,l,o)=>`<div><label for="vcm_${k}">${l}</label><select id="vcm_${k}" onchange="vcMarcar('${k}',this.value,true)"></select><div class="vc-chips" id="vcc_${k}"></div></div>`;
-const VC_MULTI={ant:VC_ANT, sint:VC_SINT, rcri:VC_RCRI};
+const vcVarias=(k,l,o)=>`<div><label for="vcm_${k}">${l}</label><select id="vcm_${k}" onchange="vcMarcar('${k}',this.value,true)"></select><div class="vc-chips" id="vcc_${k}"></div>${vcTxt(k,l)}</div>`;
+const VC_MULTI={ant:VC_ANT, sint:VC_SINT};
+/* una escala con sus preguntas dentro del formulario */
+const vcEsc=k=>`<details class="esp-card vc-esc" id="vce_${k}"${k==='mets'?' open':''}><summary>${ESC_CV[k].n}: <b id="vcer_${k}"></b></summary><div><div class="muted" style="font-size:12.5px">${esc(ESC_CV[k].fuente)}</div><div id="vceq_${k}"></div>
+  ${ESC_CV[k].nota?`<div class="muted" style="font-size:12.5px;margin-top:6px">${esc(ESC_CV[k].nota)}</div>`:''}<textarea id="vcen_${k}" aria-label="Comentario" placeholder="Comentario (queda en el expediente, no sale en el PDF)" style="min-height:44px;margin-top:8px" oninput="VC.esc.${k}.nota=this.value;VC._sucio=true">${esc(VC.esc[k].nota)}</textarea></div></details>`;
+function vcPintarEsc(){
+  vcSumar(VC);
+  Object.keys(ESC_CV).forEach(k=>{ const E=ESC_CV[k], e=VC.esc[k], R=escCV(k,e), box=$id('vceq_'+k); if(!box) return;
+    const previo=e.previo && VC[k]===e.previo && !e.m.some(Boolean) && !e.ne;
+    $id('vcer_'+k).textContent= previo? e.previo+' (marcado antes, sin preguntas)' : R.txt+(R.faltan? (R.txt?' · ':'')+(R.faltan===1?'falta 1 respuesta':'faltan '+R.faltan+' respuestas') : '');
+    box.innerHTML=E.q.map((q,i)=>`<div class="vq"><span>${i+1}. ${esc(q[0])}${!e.m[i]&&e.r[i]!=null?'<small>según el expediente</small>':''}</span><span class="vq-b">${[['Sí',1],['No',0]].map(([l,x])=>`<button type="button" aria-pressed="${e.r[i]===x}" aria-label="${l}: ${vcAtr(q[0])}" onclick="vcResp('${k}',${i},${x})">${l}</button>`).join('')}</span></div>`).join('')
+      +`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${R.faltan?`<button type="button" class="btn btn-ghost btn-sm" onclick="vcRestoNo('${k}')">Las que faltan: No</button>`:''}${E.ne?`<button type="button" class="btn ${e.ne?'btn-primary':'btn-ghost'} btn-sm" aria-pressed="${!!e.ne}" onclick="VC.esc.${k}.ne=!VC.esc.${k}.ne;VC._sucio=true;vcPintarEsc()">${esc(E.ne)}</button>`:''}</div>`; });
+}
+function vcResp(k,i,x){ const e=VC.esc[k]; if(e.m[i] && e.r[i]===x){ e.m[i]=0; e.r[i]=null; } else { e.m[i]=1; e.r[i]=x; } if(k==='mets') e.ne=false; VC._sucio=true; vcPintarEsc(); }
+function vcRestoNo(k){ const e=VC.esc[k]; ESC_CV[k].q.forEach((q,i)=>{ if(e.r[i]==null){ e.r[i]=0; e.m[i]=1; } }); VC._sucio=true; vcPintarEsc(); }
 function vcPintarVarias(){
   Object.keys(VC_MULTI).forEach(k=>{
     const el=$id('vcm_'+k); if(!el) return; const ya=VC[k]||[];
@@ -197,31 +222,29 @@ function vcPintarVarias(){
   });
   const ver=(id,si)=>$id(id)&&$id(id).classList.toggle('hidden',!si), a=x=>(VC.ant||[]).includes(x);
   ver('vcx_dm',a('DM')); ver('vcx_ic',a('Insuf. cardíaca')); ver('vcx_erc',a('ERC'));
-  $id('vc_total').textContent=(VC.rcri||[]).length+' / 6 pts';
+  vcPintarEsc();
 }
 function vcMarcar(k,x,si){
   if(!x) return; let l=(VC[k]||[]).filter(y=>y!==x);
   if(si){ if(k==='sint') l= x==='Ninguno'? [] : l.filter(y=>y!=='Ninguno'); l.push(x); }
-  VC[k]=l; if(k==='ant') vcRelacionar(VC,[x]); VC._sucio=true; vcPintarVarias();
+  VC[k]=l; VC._sucio=true; vcPintarVarias();
 }
 function vcAgregar(k,sel,sep){
   const v=sel.value; sel.value=''; if(!v) return; const t=$id('vc_'+k), ya=t.value.trim();
-  const s=sep===', '? ', ' : '\n'; t.value=(ya? ya+s : '')+v; VC[k]=t.value; VC._sucio=true;
+  const s=sep===', '? ', ' : '\n'; t.value=(ya? ya+s : '')+v; VC[k]=t.value; VC._sucio=true; if(k==='ritmo'||k==='hallazgos') vcPintarEsc();
 }
 function vcCambio(ev){
   const k=ev.target.dataset && ev.target.dataset.vc; if(!k || !VC) return;
   VC[k]=ev.target.value; VC._sucio=true;
-  if(k==='insulina') vcRelacionar(VC,['DM']);
-  if(k==='cr') vcRelacionar(VC,['cr']);
   if(k==='peso'||k==='talla') $id('vc_imc').value=vcIMC(VC);
-  if(k==='insulina'||k==='cr') vcPintarVarias();
+  if(['insulina','cr','peso','talla','ritmo','hallazgos'].includes(k)) vcPintarEsc();
 }
 function abrirValoracion(id){
   const p=getPatient(currentPatientId); if(!p) return toast('Seleccioná un paciente');
   const vieja=id && (p.valoraciones||[]).find(x=>x.id===id);
   if(vieja && vieja.medicoId!==YO.id) return toast('Solo la puede corregir quien la hizo');
   VC= vieja? JSON.parse(JSON.stringify(vieja)) : vcNueva(p);
-  VC._pid=p.id; VC._sucio=false;
+  VC._pid=p.id; VC._sucio=false; vcEscalas(VC,p);
   const meds=(VC.meds||'').split(/,|\n/).map(x=>x.trim()).filter(Boolean), n=vieja?'':'<div class="alert alert-info" style="font-size:13px">Lo que ya estaba en el expediente salió lleno'+(VC._de?' (signos vitales del '+esc(fmtDate(String(VC._de).slice(0,10)))+')':'')+'. Revisalo y corregí lo que haga falta.</div>';
   $id('view-valoracion').innerHTML=`<button class="btn btn-ghost btn-sm" onclick="vcSalir()">‹ Volver al expediente</button>
   <div class="card" id="vcForm"><h2>❤️ Valoración cardiológica</h2><div class="sub">Riesgo cardiovascular antes de una cirugía · <b>${esc(p.nombre)}</b> · Exp. ${esc(p.expediente||'')}</div>${n}
@@ -240,12 +263,11 @@ function abrirValoracion(id){
     <div class="row3">${vcInp('peso','Peso (kg)',{num:1})}${vcInp('talla','Talla (m)',{num:1,ph:'1.60'})}<div><label>IMC (se calcula solo)</label><input id="vc_imc" readonly value="${vcIMC(VC)}"></div></div>
     ${vcLibre('examen','Examen físico (cambios o alteraciones relevantes)',VC_OPC.examen)}
     <div class="section-title">Capacidad funcional y tamizaje</div>
-    <div class="row3">${vcSel('mets','Capacidad funcional (METs)',['≥ 4 METs','< 4 METs'])}${vcSel('asa','Estado físico ASA',['I','II','III','IV'])}${vcSel('stop','Apnea del sueño (STOP-Bang)',['Bajo riesgo','Riesgo intermedio-alto'])}</div>
-    <div class="muted" style="font-size:12.5px;margin:-4px 0 10px">≥ 4 METs: sube 1 piso de escaleras o camina rápido sin síntomas. &lt; 4 METs: limitada o no evaluable.</div>
+    <div class="muted" style="font-size:12.5px;margin-bottom:8px">Respondé las preguntas; el resultado sale solo y se marca en el PDF.</div>
+    ${vcEsc('mets')}${vcEsc('asa')}${vcEsc('stop')}
     <div class="section-title">Estratificación del riesgo</div>
-    <div class="row2">${vcSel('rq','Riesgo de la cirugía',['Bajo (<1%)','Intermedio (1–5%)','Alto (>5%)'])}${vcSel('goldman','Criterios de Goldman',['Clase I','Clase II','Clase III','Clase IV'])}</div>
-    ${vcVarias('rcri','Índice Cardíaco Revisado (RCRI / Lee), 1 punto cada uno')}
-    <div class="vc-total">Total RCRI: <b id="vc_total"></b> <span class="muted">Los antecedentes y la creatinina se suman solos; la cirugía de alto riesgo la marcás vos.</span></div>
+    <div><label>¿En qué grupo está la cirugía? (riesgo de la cirugía)</label><div class="esc-cl">${VC_RQ.map(([l,d])=>`<label><input type="radio" name="vc_rq" data-vc="rq" value="${vcAtr(l)}"${VC.rq===l?' checked':''}> <b>${esc(l)}</b> — ${esc(d)}</label>`).join('')}</div>${vcTxt('rq','Riesgo de la cirugía')}</div>
+    ${vcEsc('rcri')}${vcEsc('goldman')}
     <div class="section-title">Estudios revisados</div>
     <div class="row3">${vcInp('ecgF','Fecha del ECG',{t:'date'})}${vcInp('ecgFc','FC del ECG (lpm)',{num:1})}<div></div></div>
     <div class="row2">${vcLibre('ritmo','Ritmo',VC_OPC.ritmo)}${vcLibre('hallazgos','Hallazgos del ECG',VC_OPC.hallazgos)}</div>
@@ -268,10 +290,13 @@ function vcSalir(){ if(VC && VC._sucio && !confirm('Hay cambios sin guardar en l
 async function vcGuardar(conPdf){
   const p=VC && getPatient(VC._pid); if(!p) return;
   if(/_{2,}/.test(VC.suspender||'')) return alert('En "Suspender antes de la cirugía" quedó una raya sin llenar. Escribí cuántos días antes, o borrá ese renglón.');
+  const sin=Object.keys(ESC_CV).filter(k=>k==='rcri'? escCV(k,VC.esc[k]).faltan : !VC[k]);
+  if(conPdf && sin.length && !confirm('Falta responder en: '+sin.map(k=>ESC_CV[k].n).join(', ')+'.\n\nEn el PDF eso sale en blanco. ¿Generarlo así?')) return;
+  Object.keys(ESC_CV).forEach(k=>{ const e=VC.esc[k]; e.res=e.previo&&VC[k]===e.previo&&!e.m.some(Boolean)? e.previo : (escCV(k,e).txt||'Sin terminar'); e.det=ESC_CV[k].q.map((q,i)=>[q[0], e.r[i]===1?'Sí':e.r[i]===0?'No':'Sin responder']); });
   const now=new Date().toISOString(), v={}; Object.keys(VC).forEach(k=>{ if(k[0]!=='_') v[k]=VC[k]; });
   if(!v.id){ v.id='vc'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); v.creado=now; }
   const m=FULL.medicos[YO.id]||YO;
-  Object.assign(v,{imc:vcIMC(v), edad:p.edad||'', medicoId:YO.id, medicoNombre:m.nombre, medicoEsp:m.especialidad||'', medicoSub:m.subespecialidad||'', medicoCod:m.codigo||'', mod:now});
+  Object.assign(v,{imc:vcIMC(v), edad:p.edad||v.edad||'', medicoId:YO.id, medicoNombre:m.nombre, medicoEsp:m.especialidad||'', medicoSub:m.subespecialidad||'', medicoCod:m.codigo||'', mod:now});
   p.valoraciones=(p.valoraciones||[]).filter(x=>x.id!==v.id).concat([v]); p.modificado=now; saveDB(DB);
   registrar('Hizo valoración cardiológica a', p.nombre+(v.dictamen?' — '+v.dictamen:''));
   VC.id=v.id; VC.creado=v.creado; VC._sucio=false;
@@ -281,14 +306,14 @@ async function vcGuardar(conPdf){
 function valoracionesDelPaciente(p){
   const l=(p.valoraciones||[]).slice().sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));
   if(!l.length || esRecep()) return '';
-  return `<div class="adj-box"><div class="adj-cab"><b>❤️ Valoraciones cardiológicas (${l.length})</b></div>${l.map(v=>`<div class="adj-item"><span class="adj-txt"><b>${esc(v.cirugia||'Valoración cardiológica')}</b>${v.dictamen?' · '+esc(v.dictamen):''}<br><small class="muted">${esc(fmtDate(v.fecha))} · RCRI ${(v.rcri||[]).length}/6${v.rcv?' · Riesgo '+esc(v.rcv.toLowerCase()):''} · ${esc(v.medicoNombre||'')}</small></span>
-    ${v.medicoId===YO.id?`<button class="btn btn-ghost btn-sm" onclick="abrirValoracion('${v.id}')">✏️</button>`:''}<button class="btn btn-secondary btn-sm" onclick="pdfValoracion('${p.id}','${v.id}')">📄 PDF</button></div>`).join('')}</div>`;
+  return `<div class="adj-box"><div class="adj-cab"><b>❤️ Valoraciones cardiológicas (${l.length})</b></div>${l.map(v=>`<div class="adj-item"><span class="adj-txt"><b>${esc(v.cirugia||'Valoración cardiológica')}</b>${v.dictamen||v.dictamen_txt?' · '+esc([v.dictamen,v.dictamen_txt].filter(Boolean).join(' — ')):''}<br><small class="muted">${esc(fmtDate(v.fecha))} · RCRI ${vcRCRI(v)?vcRCRI(v)+'/6':'sin terminar'}${v.rcv?' · Riesgo '+esc(v.rcv.toLowerCase()):''} · ${esc(v.medicoNombre||'')}</small></span>
+    ${v.medicoId===YO.id?`<button class="btn btn-ghost btn-sm" onclick="abrirValoracion('${v.id}')">✏️</button>`:''}<button class="btn btn-secondary btn-sm" onclick="pdfValoracion('${p.id}','${v.id}')">📄 PDF</button></div>${v.esc?`<details class="resp"><summary>Ver preguntas y respuestas</summary>${Object.keys(ESC_CV).filter(k=>v.esc[k]&&v.esc[k].det).map(k=>{ const e=v.esc[k]; return `<div style="margin-top:8px;font-size:13px"><b>${esc(ESC_CV[k].n)}: ${esc(e.res)}</b></div>${e.det.filter(x=>x[1]!=='Sin responder'||!e.ne).map(([q,a])=>`<div class="resp-l"><span>${esc(q)}</span><b>${esc(a)}</b></div>`).join('')}${e.nota?`<div class="resp-l"><span>Comentario</span><b>${esc(e.nota)}</b></div>`:''}`; }).join('')}</details>`:''}`).join('')}</div>`;
 }
 
 /* ---------- el PDF, igual al formato de la clínica ---------- */
 function vcDibujar(H, p, v){
   const a=x=>(v.ant||[]).includes(x), s=x=>(v.sint||[]).includes(x), q=i=>(v.rcri||[]).includes(VC_RCRI[i]), fc=f=>{ const m=String(f||'').match(/^(\d{4})-(\d\d)-(\d\d)/); return m? m[3]+'/'+m[2]+'/'+m[1] : ''; };
-  const op=(k,o,b)=>o.map(x=>C(v[k]===x,x,b));
+  const lib=k=>v[k+'_txt']? [T(' '+String(v[k+'_txt']).trim())] : [], op=(k,o,b)=>o.map(x=>C(v[k]===x,x,b)).concat(lib(k));
   H.y=32.5;
   H.fila([{w:136,p:[B('Paciente: '),V(p.nombre,0,{fill:1})]},{w:57,p:[B('Expediente / ID: '),V(p.expediente,0,{fill:1})]}]);
   H.fila([{w:70.5,p:[B('Edad: '),V(v.edad||p.edad,7),T(' años  |  '),B('Sexo: '),C(p.sexo==='Masculino','M'),C(p.sexo==='Femenino','F')]},{w:65.5,p:[B('Teléfono: '),V(v.telefono||p.telefono,32)]},{w:57,p:[B('Servicio: '),V(v.servicio,0,{fill:1})]}]);
@@ -296,8 +321,8 @@ function vcDibujar(H, p, v){
   H.fila([{w:70.5,p:[B('Modalidad: ')].concat(op('modalidad',['Ambulatoria','Hospitalización']))},{w:122.5,p:[B('Anestesia prevista: ')].concat(op('anestesia',['General','Regional','Sedación','Local']))}]);
   H.barra('ANTECEDENTES, SÍNTOMAS ACTUALES Y MEDICACIÓN');
   H.fila([{w:1,p:[B('Antecedentes: '),C(a('HTA'),'HTA'),C(a('DM'),'DM (Insulina:'),C(a('DM')&&v.insulina==='Sí','Sí'),C(a('DM')&&v.insulina==='No','No)'),C(a('Cardiopatía isquémica'),'Cardiopatía isquémica'),C(a('Insuf. cardíaca'),'Insuf. cardíaca (FEVI:'),V(a('Insuf. cardíaca')?v.fevi:'',5),T('%)'),BR,
-    C(a('ACV/AIT'),'ACV/AIT'),C(a('ERC'),'ERC (TFG:'),V(a('ERC')?v.tfgErc:'',5),T(' mL/min)   '),C(a('Valvulopatía/Arritmia'),'Valvulopatía/Arritmia'),C(a('Tabaquismo'),'Tabaquismo')]}]);
-  H.fila([{w:1,p:[B('Síntomas activos: ')].concat(VC_SINT.map(x=>C(s(x),x)))}]);
+    C(a('ACV/AIT'),'ACV/AIT'),C(a('ERC'),'ERC (TFG:'),V(a('ERC')?v.tfgErc:'',5),T(' mL/min)   '),C(a('Valvulopatía/Arritmia'),'Valvulopatía/Arritmia'),C(a('Tabaquismo'),'Tabaquismo')].concat(lib('ant'),v.insulina_txt?[T(' Insulina: '+v.insulina_txt)]:[])}]);
+  H.fila([{w:1,p:[B('Síntomas activos: ')].concat(VC_SINT.map(x=>C(s(x),x)),lib('sint'))}]);
   H.fila([{w:1,p:[B('Medicación actual: '),V(String(v.meds||'').replace(/\n+/g,', '),0,{fill:1})]}]);
   H.barra('SIGNOS VITALES, ANTROPOMETRÍA Y EXAMEN FÍSICO');
   const pa=String(v.pa||'').split('/');
@@ -309,7 +334,7 @@ function vcDibujar(H, p, v){
   H.barra('ESTRATIFICACIÓN DEL RIESGO (MACE A 30 DÍAS)');
   H.fila([{w:1,p:[B('Riesgo intrínseco quirúrgico: ')].concat(op('rq',['Bajo (<1%)','Intermedio (1–5%)','Alto (>5%)']))}]);
   H.fila([{w:146.5,p:[B('Índice Cardíaco Revisado (RCRI / Lee — 1 pt c/u):'),BR,C(q(0),VC_RCRI[0]),BR,C(q(1),VC_RCRI[1]),C(q(2),VC_RCRI[2]),C(q(3),VC_RCRI[3]),BR,C(q(4),VC_RCRI[4]),C(q(5),VC_RCRI[5])]},
-    {w:46.5,p:[],pintar:(x,y,w,h)=>{ H.texto('TOTAL RCRI',x+w/2,y+h/2-2,{b:1,fs:7.55*H.k,al:'center'}); H.texto((v.rcri||[]).length+' / 6 pts',x+w/2,y+h/2+4.4,{b:1,fs:10.6*H.k,al:'center'}); }}]);
+    {w:46.5,p:[],pintar:(x,y,w,h)=>{ H.texto('TOTAL RCRI',x+w/2,y+h/2-2,{b:1,fs:7.55*H.k,al:'center'}); H.texto((vcRCRI(v)||'___')+' / 6 pts',x+w/2,y+h/2+4.4,{b:1,fs:10.6*H.k,al:'center'}); }}]);
   H.fila([{w:1,p:[B('Criterios de Goldman: ')].concat(op('goldman',['Clase I','Clase II','Clase III','Clase IV']))}]);
   H.barra('ESTUDIOS PARACLÍNICOS REVISADOS');
   H.fila([{w:1,p:[B('ECG ('+(fc(v.ecgF)||'____/____')+'): '),T('Ritmo: '),V(v.ritmo,20),T('  |  FC: '),V(v.ecgFc,6),T(' lpm  |  Hallazgos: '),V(String(v.hallazgos||'').replace(/\n+/g,', '),0,{fill:1})]}]);

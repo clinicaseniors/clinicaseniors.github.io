@@ -372,6 +372,11 @@
   .adj-box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;}
   .adj-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;}
   .adj-item{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);} .adj-ico{font-size:22px;} .adj-txt{flex:1;font-size:13.5px;}
+  .resp,.vc-esc,#escModal{font-family:'Helvetica Neue',Arial,sans-serif;} .resp summary{font-weight:500!important;font-size:12.5px;padding:4px 0;} .resp-l{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:12.5px;border-top:1px solid var(--line);} .resp-l b{text-align:right;flex:0 1 auto;max-width:55%;}
+  .esc-abrir{margin-top:4px;} #escModal{position:fixed;inset:0;z-index:9000;background:rgba(10,30,50,.5);overflow:auto;padding:14px;} .esc-caja{background:#fff;border-radius:14px;max-width:720px;margin:0 auto;padding:12px;}
+  .vq{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px;} .vq-b{display:flex;gap:6px;flex:none;}
+  .vq-b button{min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;cursor:pointer;} .vq-b button[aria-pressed=true]{background:var(--teal-deep);color:#fff;border-color:var(--teal-deep);}
+  .vq small{display:block;color:#5b6b7a;} .vc-esc{margin-bottom:10px;} .vc-esc>div{padding:0 14px 12px;} .vc-esc summary b{color:var(--teal-deep);}
   .esc-res{margin:10px 0;padding:10px 12px;background:#e8f0fa;border-radius:10px;font-size:14px;}
   body.modo-psico #examenFisico, body.modo-psico #telemedNota, body.modo-psico #bloqueMedLab, body.modo-psico #cop_root, body.modo-psico #vsToggle{display:none !important;}
   .topbar .brand{min-width:0;flex:1 1 auto;} .topbar .brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -3810,7 +3815,7 @@ mergeDB = function(inc){ if(inc && inc.auto && inc.auto.clave && !(DB.auto && DB
 })();
 
 </script>
-<script>window.APP_VER="3bed5d6e4b8e";</script>
+<script>window.APP_VER="f1fdd5821143";</script>
 <script type="text/plain" id="gasClinica">
 /* Servidor de la Clínica Seniors (Google Apps Script).
    Se pega UNA SOLA VEZ. Después se actualiza solo: cada vez que la app mejora, este servidor
@@ -5666,11 +5671,11 @@ function escCalcular(id){
   let v=P.v.slice(); const faltan=v.filter(x=>x===null).length; v=v.map(x=>x||0);
   if(E.inv) v=v.map((x,i)=>E.inv.indexOf(i)>=0? 1-x : x);   // preguntas positivas: puntúa el "No"
   const t=E.total? E.total(v) : v.reduce((a,b)=>a+b,0);
-  const txt=`${t} ${E.unidad||'puntos'} — ${E.r(t,v)}`;
+  const txt= E.sinPts? E.r(t,v) : `${t} ${E.unidad||'puntos'} — ${E.r(t,v)}`;
   out.innerHTML=(faltan? `<span class="muted">Faltan ${faltan} respuesta(s). </span>` : '')+`<b>${esc(txt)}</b>`;
-  return faltan===((E.q2||E.q).length)? null : `${E.n}: ${txt}`;
+  return faltan===((E.q2||E.q).length)? null : `${E.n}: ${txt}${faltan? ` (${faltan} sin responder)` : ''}`;
 }
-function escHTML(E){
+function escHTML(E, enCampo){
   let h=`<details class="esp-card" id="escCard_${E.id}"><summary>📊 ${esc(E.n)}</summary><div style="padding:0 14px 12px">${E.d?`<div class="sub">${esc(E.d)}</div>`:''}`;
   if(E.calc){
     h+='<div class="esp-grid" style="padding:0">'+E.calc.map(c=>`<div class="esp-f"><label>${esc(c.n)}</label>${c.o? `<select id="esc_${E.id}_${c.k}" onchange="escCalcular('${E.id}')">${c.o.map(([l,v])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select>` : `<input id="esc_${E.id}_${c.k}" inputmode="decimal" oninput="escCalcular('${E.id}')">`}</div>`).join('')+'</div>';
@@ -5681,8 +5686,9 @@ function escHTML(E){
     h+=lista.map(([q,o],i)=>`<div class="esc-q"><div class="esc-t">${i+1}. ${esc(q)}</div><div class="esc-o">${o.map(([l,v])=>`<label><input type="radio" name="esc_${E.id}_${i}" value="${v}" onchange="escCalcular('${E.id}')"> ${esc(l)}</label>`).join('')}</div></div>`).join('');
   }
   h+=`<div class="esc-res" id="escRes_${E.id}"><span class="muted">Respondé para ver el resultado.</span></div>
-    <button class="btn btn-primary btn-sm" onclick="escGuardar('${E.id}')">💾 Guardar en el expediente</button>
-    <button class="btn btn-ghost btn-sm" onclick="escLimpiar('${E.id}')">Borrar respuestas</button></div></details>`;
+    <textarea id="escNota_${E.id}" aria-label="Comentario" placeholder="Comentario (texto libre)" style="min-height:44px"></textarea>
+    ${enCampo? `<button type="button" class="btn btn-primary btn-sm" onclick="escUsar('${E.id}')">✓ Usar este resultado</button>` : `<button class="btn btn-primary btn-sm" onclick="escGuardar('${E.id}')">💾 Guardar en el expediente</button>`}
+    <button type="button" class="btn btn-ghost btn-sm" onclick="escLimpiar('${E.id}')">Borrar respuestas</button></div></details>`;
   return h;
 }
 let ESC_VOLVER='pacientes';
@@ -5716,11 +5722,7 @@ function escGuardar(id){
   const txt=escCalcular(id); if(!txt) return toast('Primero respondé la escala');
   const p=currentPatientId && getPatient(currentPatientId);
   if(!p){ copiarTexto(txt, 'Resultado copiado ✓ (abrí un paciente para guardarlo en su expediente)'); return; }
-  const E=ESCALAS.find(x=>x.id===id), now=new Date().toISOString();
-  p.escalas=p.escalas||[];
-  p.escalas.push({id:'es'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), escala:id, nombre:E.n, resultado:txt.slice(E.n.length+2), fecha:now, medicoId:YO.id, medicoNombre:YO.nombre, mod:now});
-  p.modificado=now; saveDB(DB);
-  registrar('Aplicó la escala '+E.n+' a', p.nombre);
+  const E=ESCALAS.find(x=>x.id===id); escAnotar(p, E, txt.slice(E.n.length+2));
   if(ESC_VOLVER==='encuentro' && $id('e_analisis')){
     const a=$id('e_analisis'); a.value=(a.value.trim()? a.value.trim()+'\n' : '')+txt;
     showView('encuentro'); a.scrollIntoView({behavior:'smooth', block:'center'}); toast('Guardado en el expediente y en el Análisis de la consulta ✓');
@@ -5730,7 +5732,7 @@ function escGuardar(id){
 function escalasDelPaciente(p){
   const l=(p.escalas||[]).slice().sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
   if(!l.length || esRecep()) return '';
-  return `<details class="kv esc-hist"><summary>📊 Escalas aplicadas (${l.length})</summary>${l.map(x=>`<div class="esc-h"><b>${esc(x.nombre)}</b>: ${esc(x.resultado)}<br><small class="muted">${esc(fmtDateTime(x.fecha))} · ${esc(x.medicoNombre||'')}</small></div>`).join('')}</details>`;
+  return `<details class="kv esc-hist"><summary>📊 Escalas aplicadas (${l.length})</summary>${l.map(x=>`<div class="esc-h"><b>${esc(x.nombre)}</b>: ${esc(x.resultado)}<br><small class="muted">${esc(fmtDateTime(x.fecha))} · ${esc(x.medicoNombre||'')}</small>${respHTML(x.resp,x.nota)}</div>`).join('')}</details>`;
 }
 
 /* ================= MÁS ESCALAS, CRITERIOS Y CLASIFICACIONES (por especialidad) ================= */
@@ -7137,6 +7139,8 @@ arrancar();
   <h3>❤️ Valoración cardiológica</h3>
   <ol>
     <li>En el expediente tocá <b>Valoración cardiológica</b>. Lo que ya está en el expediente sale lleno: revisalo.</li>
+    <li><b>Escalas</b> (METs, ASA, STOP-Bang, RCRI, Goldman): respondé Sí o No a cada pregunta. El resultado sale solo y marca la casilla del PDF. Las preguntas y respuestas quedan en el expediente, en <b>Ver preguntas y respuestas</b>.</li>
+    <li>Debajo de cada menú podés escribir. En las otras especialidades, el botón 🧮 abre las preguntas de la escala y llena el campo.</li>
     <li>Elegí de los menús o escribí. El total del RCRI se suma solo.</li>
     <li>Tocá <b>Guardar y generar PDF</b>: sale en el formato de la clínica, con tu nombre, tu código MINSA y tu firma.</li>
   </ol>
@@ -7156,6 +7160,8 @@ arrancar();
 </template>
 <script src="shared/instrucciones.js" data-en="ninguno"></script>
 <script src="shared/actualizar.js" data-cache="clinica-"></script>
+<script src="shared/libre.js"></script>
+<script src="shared/preguntas.js"></script>
 <script src="shared/valoracion.js"></script>
 </body>
 </html>

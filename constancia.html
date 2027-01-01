@@ -190,6 +190,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 <div class="toast" id="toast"></div>
 
+<script src="../shared/libre.js"></script>
 <script src="../shared/jspdf.js"></script>
 <script src="../shared/assets.js"></script>
 <script>
@@ -473,6 +474,7 @@ function abrirTipo(key){
   $('formSub').textContent=t.sub;
   let camposHTML = t.campos ? `<div class="section-title">Datos de la constancia</div>${t.campos}` : '';
   $('camposEspecificos').innerHTML = camposHTML;
+  ['p_sexo','e_tiporeposo','e_caracter'].forEach(i=>conLibre($(i),true));
   // insertar buscador CIE-10 justo antes del campo de diagnóstico, si aplica
   if(t.cie){
     const dxEl = document.getElementById(t.cie.dx);
